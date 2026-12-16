@@ -16,8 +16,7 @@ def prepare(env, api, target):
     app = ('FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_RECEIVE_ID')
     if any(env.get(name) for name in app):
         missing.extend(name for name in app if not env.get(name, '').strip())
-    elif not env.get('FEISHU_WEBHOOK'):
-        missing.append('Feishu application credentials or FEISHU_WEBHOOK')
+    # Notifications are optional; missing Feishu credentials must not block search.
     if missing:
         raise RuntimeError('Missing repository secrets/settings: ' + ', '.join(missing))
     if api.repo == env.get('GITHUB_REPOSITORY'):
