@@ -159,7 +159,9 @@ class PrivateDataTests(unittest.TestCase):
                                    {'object': {'sha': 'a' * 40}}, json.dumps(config).encode()]
         with tempfile.TemporaryDirectory() as directory, patch('builtins.print') as log:
             target = Path(directory) / 'config.json'
-            prepare(self.environment(), api, target)
+            env = {key: value for key, value in self.environment().items()
+                   if not key.startswith('FEISHU_')}
+            prepare(env, api, target)
             self.assertEqual(json.loads(target.read_text()), config)
             self.assertNotIn('private preference', str(log.call_args_list))
             self.assertEqual(target.stat().st_mode & 0o777, 0o600)
