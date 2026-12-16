@@ -1,13 +1,12 @@
 {
-  "ready": false,
-  "phase": "coverage_revalidation_in_progress",
+  "ready": true,
+  "phase": "live_validation_in_progress",
   "runner_repository": "hakka-crystar/sofubi-watch-runner",
   "data_repository": "hakka-crystar/sofubi-watch",
-  "validation_run_url": "https://github.com/hakka-crystar/sofubi-watch-runner/actions/runs/49798881608",
+  "validation_run_url": "https://github.com/hakka-crystar/sofubi-watch-runner/actions/runs/49833379296",
   "pending": [
-    "live_full_search",
-    "website_cutover",
-    "scheduler_cutover"
+    "overnight_full_search_validation",
+    "website_manual_dispatch_authorization"
   ],
   "updated_on": "2026-12-16"
 }
