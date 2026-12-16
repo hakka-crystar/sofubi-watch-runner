@@ -1616,6 +1616,7 @@ def run(config, client, conn, dry_run=False, baseline=False, only=None, *, web_r
               'request_retries': dict(getattr(client,'retry_counts',{})),
               'performance': {'elapsed_seconds': round(time.monotonic() - run_clock, 3),
                               'source_parallelism': 4 if pool else 1,
+                              'source_tasks': pool.summary() if pool else {},
                               'request_metrics': dict(getattr(client, 'metrics', {})),
                               'strategy': 'parallel_hosts_serial_per_host'},
               'events': [{'reason': r['reason'], **json.loads(r['data'])} for r in selected],
@@ -1660,7 +1661,11 @@ def main():
                 original.backup(conn); original.close()
         else:
             conn = db_open(args.db)
-        result = run(config, HTTP(config.get('timeout_seconds', 12)), conn, args.dry_run, args.baseline, args.source)
+        client = HTTP(config.get('timeout_seconds', 12))
+        try:
+            result = run(config, client, conn, args.dry_run, args.baseline, args.source)
+        finally:
+            client.close()
         Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2))
         conn.close()
         print(json.dumps({k: result[k] for k in ['mode', 'checked_products', 'matching_products', 'coverage']}, ensure_ascii=False))

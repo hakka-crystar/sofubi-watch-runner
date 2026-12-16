@@ -1,0 +1,8 @@
+{
+  "ready": false,
+  "phase": "awaiting_credentials",
+  "runner_repository": "hakka-crystar/sofubi-watch-runner",
+  "data_repository": "hakka-crystar/sofubi-watch",
+  "pending": ["repository_secrets", "live_full_search", "website_cutover", "scheduler_cutover"],
+  "updated_on": "2026-12-16"
+}

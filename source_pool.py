@@ -28,8 +28,17 @@ class SourcePool:
                 try:
                     return action(self.clients[host], *args, **kwargs)
                 finally:
-                    self.timings.append((action.__name__, monotonic() - start))
+                    self.timings.append((host, action.__name__, monotonic() - start))
         return self.lanes[host].submit(run)
+
+    def summary(self):
+        result = {}
+        for host, _, duration in self.timings:
+            row = result.setdefault(host, {'tasks': 0, 'active_seconds': 0})
+            row['tasks'] += 1
+            row['active_seconds'] += duration
+        return {host: dict(row, active_seconds=round(row['active_seconds'], 3))
+                for host, row in result.items()}
 
     def close(self):
         # Close Playwright on its own lane, after its outstanding reads finish.
