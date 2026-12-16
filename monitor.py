@@ -167,7 +167,7 @@ def listing_identity(url):
 
 
 class HTTP:
-    def __init__(self, timeout=12, delay=0.8, max_runtime=None, browser=False, parallel=True):
+    def __init__(self, timeout=12, delay=0.8, max_runtime=None, browser=False, parallel=False):
         self.timeout, self.delay = timeout, delay
         # Legacy max_runtime is intentionally ignored: requests time out individually, runs do not.
         self.deadline = float('inf')
@@ -179,6 +179,8 @@ class HTTP:
         self.retry_counts = defaultdict(int)
         self.browser_enabled, self.browser_reader = browser, None
         self.robots_errors = {}
+        self.robots_error_until = {}
+        self.retry_not_before = {}
         self.metrics = defaultdict(int)
         self.pace_lock = threading.Lock()
         self.source_pool = SourcePool(self.worker_copy) if parallel else None
@@ -187,7 +189,8 @@ class HTTP:
         reader = HTTP(self.timeout, self.delay, browser=self.browser_enabled, parallel=False)
         # Observations live only for this run. Each origin has one source lane;
         # request pacing also covers cross-origin redirects and the main thread.
-        for key in ('cache', 'robots', 'robots_errors', 'last_request', 'source_failures',
+        for key in ('cache', 'robots', 'robots_errors', 'robots_error_until', 'retry_not_before',
+                    'last_request', 'source_failures',
                     'missing_pages', 'crawl_delays', 'retry_counts', 'metrics', 'pace_lock'):
             setattr(reader, key, getattr(self, key))
         reader.allowed_hosts = self.allowed_hosts
@@ -197,7 +200,7 @@ class HTTP:
         origin = up.urlsplit(url).netloc
         with self.pace_lock:
             now = time.monotonic()
-            start = max(now, self.last_request.get(origin, 0) +
+            start = max(now, self.retry_not_before.get(origin, 0), self.last_request.get(origin, 0) +
                         max(self.delay, self.crawl_delays.get(origin, 0)))
             self.last_request[origin] = start
         if start > now:
@@ -216,8 +219,14 @@ class HTTP:
                 return self._raw_once(url, headers, body, redirects, product_identity)
             except UpstreamError as exc:
                 if attempt == 2 or exc.kind not in ('temporary','rate_limit'):
+                    if exc.kind == 'rate_limit':
+                        # Preserve the final Retry-After for a later queued page.
+                        origin = up.urlsplit(url).netloc
+                        self.retry_not_before[origin] = time.monotonic() + (
+                            exc.retry_after if exc.retry_after is not None else 60)
                     raise
-                delay = exc.retry_after if exc.retry_after is not None else 2 ** (attempt + 1)
+                delay = (exc.retry_after if exc.retry_after is not None else
+                         30 * (attempt + 1) if exc.kind == 'rate_limit' else 2 ** (attempt + 1))
             except RuntimeError as exc:
                 if attempt == 2 or str(exc) != 'Network request failed or timed out':
                     raise
@@ -279,8 +288,11 @@ class HTTP:
         parts = up.urlsplit(url)
         origin = parts.scheme + '://' + parts.netloc
         if origin in self.robots_errors:
-            self.metrics['robots_failure_reused'] += 1
-            raise RuntimeError(self.robots_errors[origin])
+            if time.monotonic() < self.robots_error_until[origin]:
+                self.metrics['robots_failure_reused'] += 1
+                raise RuntimeError(self.robots_errors[origin])
+            del self.robots_errors[origin]
+            del self.robots_error_until[origin]
         if origin not in self.robots:
             try:
                 self.robots[origin] = self.raw(origin + '/robots.txt')[0].decode('utf-8', 'replace')
@@ -292,6 +304,7 @@ class HTTP:
                 else:
                     # Unavailable robots is a source failure, not implicit permission.
                     self.robots_errors[origin] = 'robots.txt unavailable; source skipped'
+                    self.robots_error_until[origin] = time.monotonic() + 60
                     raise RuntimeError('robots.txt unavailable; source skipped') from None
         from urllib.robotparser import RobotFileParser
         rules = RobotFileParser()
@@ -323,7 +336,7 @@ class HTTP:
                     try:
                         self.cache[url] = self.browser_reader.read(url, self.deadline, self.timeout)
                     except RuntimeError as exc:
-                        if str(exc).startswith(('HTTP 401', 'HTTP 403', 'HTTP 429',
+                        if str(exc).startswith(('HTTP 401', 'HTTP 403',
                                                 'Source requires human verification')):
                             self.source_failures[origin] = str(exc)
                         raise
@@ -334,7 +347,7 @@ class HTTP:
                 else:
                     data, headers = self.raw(url)
             except RuntimeError as exc:
-                if str(exc) in ('HTTP 401', 'HTTP 403', 'HTTP 429'):
+                if str(exc) in ('HTTP 401', 'HTTP 403'):
                     self.source_failures[origin] = str(exc)
                 if str(exc) in ('HTTP 404', 'HTTP 410') and getattr(exc,'kind','') != 'empty_search':
                     self.missing_pages[url] = str(exc)
@@ -815,6 +828,7 @@ def collect_native_marketplaces(client, config, platforms=None):
     found, warnings, blocked = {}, [], set()
     roots = {key:{url:url for url in queue} for key,queue in queues.items()}
     fingerprints = defaultdict(set)
+    recovery = {key: set() for key in queues}
     while any(queues.values()):
         progress = False
         for platform, queue in queues.items():
@@ -827,6 +841,9 @@ def collect_native_marketplaces(client, config, platforms=None):
             progress = True; seen[platform].add(url); c['pages_attempted'] += 1
             try:
                 content = client.page(url)
+                if url in recovery[platform]:
+                    c['pages_failed'] -= 1
+                    c['pages_recovered'] = c.get('pages_recovered', 0) + 1
                 records, next_url, total = parse_native(platform,content,url)
                 root = roots[platform].get(url,url)
                 def incomplete():
@@ -893,7 +910,21 @@ def collect_native_marketplaces(client, config, platforms=None):
                     continue
                 safe = str(exc) if str(exc) == MANDARAKE_HOME_REDIRECT or str(exc).startswith(('HTTP ','robots.txt ','Run time budget ','Network request failed')) else type(exc).__name__
                 c['pages_failed'] = c.get('pages_failed', 0) + 1
+                # A transient failure is retried after the other queued queries,
+                # not cached as a permanent source denial. Keep an exhausted page
+                # in the remaining work count; never pretend it was a last page.
+                transient = isinstance(exc, UpstreamError) and exc.kind in ('temporary', 'rate_limit')
+                if transient and url not in recovery[platform]:
+                    recovery[platform].add(url)
+                    seen[platform].discard(url)
+                    queue.append(url)
+                    c['transient_page_retries'] = c.get('transient_page_retries', 0) + 1
+                    continue
                 warnings.append(c['source']+'：'+safe+'：'+url)
+                if transient:
+                    queue.insert(0, url)
+                    c['access_error'] = safe
+                    blocked.add(platform)
                 if safe == MANDARAKE_HOME_REDIRECT or safe.startswith(('robots.txt ','HTTP 403','HTTP 429','Run time budget ')):
                     c['access_error'] = 'storefront_redirect' if safe == MANDARAKE_HOME_REDIRECT else safe
                     blocked.add(platform)
@@ -1479,12 +1510,14 @@ def run(config, client, conn, dry_run=False, baseline=False, only=None, *, web_r
                 native_jobs.append(pool.submit(host, collect_native_marketplaces,
                                                config, platforms=[platform]))
         # SQLite counters stay on the owning thread while other sources run.
-        xianyu_results = collect_xianyu(client, config, conn, history) if include_xianyu else None
+        xianyu_results = (collect_xianyu(client, config, conn, history)
+                          if include_xianyu and pool else None)
         official, official_coverage, official_notes = (ebay_job.result() if ebay_job else
                                                        collect_ebay(client, config, history))
         coverage.append(official_coverage); warnings.extend(official_notes)
         if include_xianyu:
-            xianyu, xianyu_coverage, xianyu_notes = xianyu_results
+            xianyu, xianyu_coverage, xianyu_notes = (xianyu_results if xianyu_results is not None
+                                                     else collect_xianyu(client, config, conn, history))
             official.extend(xianyu)
             coverage.append(xianyu_coverage); warnings.extend(xianyu_notes)
         if native_jobs:
@@ -1618,7 +1651,7 @@ def run(config, client, conn, dry_run=False, baseline=False, only=None, *, web_r
                               'source_parallelism': 4 if pool else 1,
                               'source_tasks': pool.summary() if pool else {},
                               'request_metrics': dict(getattr(client, 'metrics', {})),
-                              'strategy': 'parallel_hosts_serial_per_host'},
+                              'strategy': 'parallel_hosts_serial_per_host' if pool else 'serial_baseline'},
               'events': [{'reason': r['reason'], **json.loads(r['data'])} for r in selected],
               'message': feishu_payload(title, rows)}
     if stock_recheck is not None:

@@ -51,24 +51,39 @@ Do not have both repositories run full searches concurrently: Actions
 concurrency groups are scoped to a repository; private storage additionally
 rejects stale writes but does not replace the migration cutover.
 
-## Efficiency without reducing coverage
+## Coverage-first execution and recovery
 
-- Independent marketplaces and catalogue sources run concurrently in one
-  standard runner (up to four source lanes), with one serial reader per host.
-- Each browser is created, used and closed on its own thread.
-- Same-run page/robots observations are shared between discovery, detail,
-  inventory review and photo enrichment. No previous-day stock is reused.
-- After a source denial or repeatedly unavailable robots file, that source
-  remains unverified instead of repeating identical failing reads per item.
-- Chromium omits image/font/media payloads. Gallery URLs still come from the
-  current DOM/JSON; no photo URLs are invented or dropped.
-- Result reduction and SQLite updates remain on the caller thread. Report
-  `performance` records runtime and request/cache counters for live comparison.
+- Production restores the serial source order used before the migration. The
+  source pool remains opt-in (`HTTP(parallel=True)`) for isolated experiments;
+  it must not become the default before live coverage parity is demonstrated.
+- Successful page observations are reused only within the current run. Stock
+  evidence from a previous run is never used to fill missing current results.
+- A transient HTTP 429 does not permanently disable a host. Per-request retries
+  respect Retry-After, including the final response before later queued work;
+  absent that header, rate-limit retries wait 30 then 60 seconds.
+- Failed native search pages receive one later recovery pass after the other
+  queries, including continuation pages. Persistent failures remain in the
+  unread-work count and make coverage incomplete; they are not treated as empty.
+- HTTP 401/403, explicit verification challenges and robots disallows remain
+  access failures. No proxy, identity change or alternate transport bypass is used.
+- Temporarily unavailable robots files remain unverified. Their negative cache
+  expires after 60 seconds so later work may read the public rules again.
+- Chromium omits image/font/media bytes; product/gallery URLs still come from
+  current DOM/JSON. No photo URLs are invented or removed by this optimization.
+- `performance.strategy` identifies `serial_baseline` versus an explicitly
+  enabled `parallel_hosts_serial_per_host` experiment.
 
 All configured queries, source-provided pagination and current/historical
 candidate detail checks remain in scope. There is no product/page/time budget
-that silently truncates a run. Source denials, unavailable data and provider
-quota limits remain real limits and must be reported accurately.
+that silently truncates a run. Request retry bounds and source backoff are
+network recovery policies, not limits on the complete work set.
+
+Live acceptance compares source-by-source discovery, detail verification and
+unread work against the last pre-migration report using the same private config.
+A larger or identical published count is not proof of parity: listings, prices
+and stock change between runs. Provider quota exhaustion must remain explicit;
+compute migration does not repair it. Keep the migration gate closed until
+coverage regressions are reviewed and website/scheduler cutover is verified.
 
 ## Costs and validation
 
