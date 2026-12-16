@@ -1,11 +1,10 @@
 {
   "ready": false,
-  "phase": "live_full_search_in_progress",
+  "phase": "live_full_search_validated",
   "runner_repository": "hakka-crystar/sofubi-watch-runner",
   "data_repository": "hakka-crystar/sofubi-watch",
   "validation_run_url": "https://github.com/hakka-crystar/sofubi-watch-runner/actions/runs/49760920472",
   "pending": [
-    "live_full_search",
     "website_cutover",
     "scheduler_cutover"
   ],
