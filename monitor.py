@@ -1330,7 +1330,8 @@ def review_inventory(client, config, history, items, started_at, *, include_xian
                   for r in history if r.get('stock') != 'out_of_stock'}
     candidates.update(items)
     state = dict(generated_at=started_at, candidates=0, pages_read=0, available=0, sold_out=0,
-                 invalid=0, unverified=0, deferred=0, attempted=0, blocked_sources={})
+                 invalid=0, unverified=0, deferred=0, attempted=0, blocked_sources={},
+                 recovery_attempts=0, recovered_sources=[])
     queues = defaultdict(deque)
     now = dt.datetime.now(UTC).isoformat()
 
@@ -1380,6 +1381,7 @@ def review_inventory(client, config, history, items, started_at, *, include_xian
             queues[up.urlsplit(item.url).hostname.removeprefix('www.')].append(item)
 
     active = deque(queues)
+    recovering = {}
     shopify_sources = {s['name'] for s in config['sources'] if s.get('shopify_fallback')}
     while active:
         host = active.popleft()
@@ -1388,6 +1390,9 @@ def review_inventory(client, config, history, items, started_at, *, include_xian
         state['attempted'] += 1
         try:
             checked = check_product(client, seed.source, seed.url, seed.source in shopify_sources)
+            if recovering.get(host) == 'pending':
+                recovering[host] = 'recovered'
+                state['recovered_sources'].append(host)
             state['pages_read'] += int(not checked.link_invalid or not checked.stock_evidence.startswith('HTTP '))
             count(checked)
             if checked.stock == 'unknown':
@@ -1404,9 +1409,20 @@ def review_inventory(client, config, history, items, started_at, *, include_xian
                                  images=merge_images(seed.url, checked.images, checked.image, seed.images, seed.image))
         except (RuntimeError, ValueError, OSError, TypeError, AttributeError, RecursionError) as exc:
             # One malformed remote page must not prevent the whole batch from publishing.
-            state['unverified'] += 1
             merged = replace(seed, stock='unknown', stock_evidence='',
                              checked_at=was_checked_at(seed, previous, started_at))
+            if (str(exc) == 'HTTP 429' and failure_metadata(exc)['kind'] == 'rate_limit'
+                    and host not in recovering):
+                # Retry this exact product after the other active hosts. HTTP.raw
+                # preserves the final Retry-After before this recovery request.
+                # Do not count a recovered attempt as an unverified product.
+                recovering[host] = 'pending'
+                state['recovery_attempts'] += 1
+                items[seed.url] = replace(merged, review_attempted_at=now)
+                queue.appendleft(seed)
+                active.append(host)
+                continue
+            state['unverified'] += 1
             if str(exc) == MANDARAKE_HOME_REDIRECT or str(exc).startswith(
                     ('robots.txt unavailable', 'HTTP 401', 'HTTP 403', 'HTTP 429')):
                 state['blocked_sources'][host] = {'deferred':len(queue), 'reason':str(exc)}

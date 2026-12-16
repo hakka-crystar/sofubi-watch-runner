@@ -64,6 +64,10 @@ rejects stale writes but does not replace the migration cutover.
 - Failed native search pages receive one later recovery pass after the other
   queries, including continuation pages. Persistent failures remain in the
   unread-work count and make coverage incomplete; they are not treated as empty.
+- Inventory review also retains its queue after the first exhausted temporary
+  rate limit and gives that host one later recovery attempt. Permanent quota
+  exhaustion is not retried. Persistently unavailable products stay unverified;
+  `stock_recheck` records recovery attempts, recovered hosts and deferred work.
 - HTTP 401/403, explicit verification challenges and robots disallows remain
   access failures. No proxy, identity change or alternate transport bypass is used.
 - Temporarily unavailable robots files remain unverified. Their negative cache
