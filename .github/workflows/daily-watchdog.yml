@@ -1,0 +1,28 @@
+name: Daily Search Watchdog
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: sofubi-daily-watchdog
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: vars.RUNNER_READY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Recover a missed daily search
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOFUBI_DATA_REPOSITORY: ${{ vars.DATA_REPOSITORY || 'hakka-crystar/sofubi-watch' }}
+          SOFUBI_DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          python3 -c "import os; assert os.environ.get('SOFUBI_DATA_TOKEN'), 'DATA_REPO_TOKEN is missing'"
+          python3 daily_watchdog.py

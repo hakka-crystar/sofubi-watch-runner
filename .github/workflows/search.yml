@@ -1,0 +1,121 @@
+name: Sofubi Search
+run-name: Sofubi Search (${{ (github.event_name == 'schedule' || inputs.automatic) && 'daily' || inputs.mode }})
+on:
+  schedule:
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+    inputs:
+      automatic:
+        description: Daily window and deduplication
+        type: boolean
+        default: false
+      mode:
+        type: choice
+        options: [search, notify, baseline]
+        default: search
+      budget_cny:
+        type: string
+        default: '4800'
+      source:
+        type: choice
+        options: [all, Toku Toy Town, Monster Patrol Toys, Sunflower Jshop]
+        default: all
+      include_xianyu:
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: sofubi-search-history
+  cancel-in-progress: false
+env:
+  SOFUBI_DATA_REPOSITORY: ${{ vars.DATA_REPOSITORY || 'hakka-crystar/sofubi-watch' }}
+jobs:
+  search:
+    if: github.event_name == 'workflow_dispatch' || vars.RUNNER_READY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Download program
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify private data and required source credentials
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOFUBI_DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_RECEIVE_ID: ${{ secrets.FEISHU_RECEIVE_ID }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: python3 runner_setup.py
+      - name: Check daily search window and saved results
+        id: daily
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOFUBI_DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          AUTOMATIC_SEARCH: ${{ format('{0}', inputs.automatic || false) }}
+        run: python3 daily_schedule.py
+      - name: Set up Python
+        if: steps.daily.outputs.should_run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline checks
+        if: steps.daily.outputs.should_run == 'true'
+        # The secret-free check workflow already verifies the public example
+        # configuration. Runtime checks must not log private preferences.
+        run: python -m unittest test_performance test_daily_schedule
+      - name: Set up public marketplace browser reader
+        if: steps.daily.outputs.should_run == 'true'
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m playwright install --with-deps chromium
+      - name: Restore previous search history
+        if: steps.daily.outputs.should_run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOFUBI_DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python github_state.py restore
+      - name: Search public sources
+        if: steps.daily.outputs.should_run == 'true'
+        id: search
+        env:
+          DAILY_SEARCH_DATE: ${{ steps.daily.outputs.daily_date }}
+          SEARCH_MODE: ${{ inputs.mode || 'search' }}
+          SOFUBI_BROWSER_RENDER: 'true'
+          BUDGET_CNY: ${{ inputs.budget_cny || '4800' }}
+          SEARCH_SOURCE: ${{ inputs.source || 'all' }}
+          INCLUDE_XIANYU: ${{ github.event_name == 'schedule' && 'true' || format('{0}', inputs.include_xianyu) }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
+        run: python cloud_run.py
+      - name: Save results and history
+        if: steps.daily.outputs.should_run == 'true'
+        id: save
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOFUBI_DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python github_state.py save
+      - name: Notify Feishu after daily search
+        if: ${{ always() && !cancelled() && steps.daily.outputs.daily_date != '' && steps.daily.outputs.should_run == 'true' }}
+        continue-on-error: true
+        env:
+          SEARCH_OUTCOME: ${{ steps.search.outcome }}
+          SAVE_OUTCOME: ${{ steps.save.outcome }}
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_RECEIVE_ID: ${{ secrets.FEISHU_RECEIVE_ID }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
+        run: python notify_search.py

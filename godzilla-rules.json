@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "search_tail": "(?:検索(?:用|ワード|キーワード)?\\s*[:：/（(]|検索用|(?:[（(【\\[]\\s*)?検\\s*[)）:：]|search\\s*(?:tags|terms|keywords)\\s*[:：]|keywords\\s*[:：])",
+  "contexts": [
+    "ゴジラ(?:ビデオ)?ファンクラブ",
+    "godzilla\\s*(?:vinyl\\s*wars|fan\\s*club|franchise|universe)",
+    "(?:from|シリーズ|シリーズ名)\\s+(?:the\\s+)?godzilla"
+  ],
+  "films": [
+    "ゴジラ\\s*(?:対|vs\\.?|versus|x|×)\\s*(?:ヘドラ|ビオランテ|メカゴジラ|モスラ|スペースゴジラ|デストロイア|キングギドラ)",
+    "(?:モスラ|キングコング)\\s*対\\s*ゴジラ",
+    "メカゴジラの逆襲",
+    "ゴジラの逆襲",
+    "godzilla\\s*(?:vs\\.?|versus|x|×)\\s*(?:hedorah|biollante|mechagodzilla|mothra|space\\s*godzilla|destoroyah|king\\s*ghidorah)",
+    "terror\\s+of\\s+mechagodzilla"
+  ],
+  "version_context": "(?:ビオランテ|デストロイア|biollante|destoroyah)(?:版|\\s+version)",
+  "momoco_brand": "(?<![a-z0-9])momoco(?![a-z0-9])|モモコ(?:スタジオ)?|毛毛二",
+  "space_subject": "スペース[\\s-]*ゴジラ|space[\\s_-]*godzilla|太空哥[斯吉]拉",
+  "momoco_other": "ハンマーシャーク|シャーク[\\s・]*(?:ボーイ|キング)|(?:hammerhead|jigoku)\\s*shark|shark\\s*(?:boy|king)",
+  "compound": "(?:スーパー)?メカ[\\s-]*ゴジラ|スペース[\\s-]*ゴジラ|メカゴジ(?:ラ)?|(?:mecha|space)[\\s_-]*godzilla|機龍",
+  "other": "ヘドラ|キングギドラ|メカギドラ|モスラ|ラドン|ビオランテ|チタノザウルス|アンギラス|ゴロザウルス|カマキラス|クモンガ|ガイガン|メガヌロン|メガギラス|モゲラ|バラゴン|マンダ|ウルトラ(?:マン|セブン)|ガメラ|ベムスター|ベロクロン|ジラース|ガラモン|カネゴン|ゼットン|レッドキング|ポセイドン|スペクトルマン|キラアク|家城茜|殿下怪獣|resister|ロッキンマリア|(?:^|[^a-z])(?:hedorah|king\\s*ghidorah|mothra|rodan|biollante|titanosaurus|anguirus|gorosaurus|kamacuras|kumonga|gigan|meganulon|megaguirus|mogera|baragon|manda|ultraman|ultraseven|gamera|bemstar|jirass|garamon|kanegon|zetton|kiraaku|poseidon|spectreman|orga)(?:$|[^a-z])",
+  "positive": "ゴジラ|哥斯拉|哥吉拉|(?:デス|ミレ|キン|モス|ギド|ビオ|バト|ヘド|メガロ)ゴジ|(?:^|[^a-z])(?:godzilla|desugoji|miregoji|kingoji|kinggoji|mosugoji|biogoji|gido?goji)(?:$|[^a-z])",
+  "set": "セット|[&＆＋+]|(?:^|[^a-z])set(?:$|[^a-z])|[2-9]\\s*(?:体|pcs)",
+  "nonfigure": "ヘッダー(?:のみ|だけ)|袋のみ|空袋|ポスター|(?:header|bag)\\s*only|(?:^|[^a-z])poster(?:$|[^a-z])"
+}

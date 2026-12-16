@@ -1,0 +1,179 @@
+{
+  "budget_cny": 2500,
+  "fee_reserve_cny": 300,
+  "price_drop_percent": 5,
+  "max_notifications": 12,
+  "include_unverified": true,
+  "require_sofubi_term": false,
+  "timeout_seconds": 12,
+  "fx_url": "https://api.frankfurter.dev/v1/latest?base=CNY",
+  "godzilla_regex": "godzilla|ゴジラ|哥斯拉|哥吉拉|デスゴジ|ミレゴジ|キンゴジ|モスゴジ|kingoji|kinggoji|mosugoji|desugoji|miregoji",
+  "sofubi_regex": "sofubi|sofvi|soft[ -]?vinyl|ソフビ|搪胶|搪膠|软胶|軟膠|vinyl paradise|monster heaven",
+  "exclude_regex": "frog\\s*tree|フロッグ|未塗装|未組立|ソフビキット|unpainted|三輪車|tricycle|s\\.h\\.monsterarts|shmonsterarts|be@rbrick|ベアブリック",
+  "owned_regex": "(?!)",
+  "priority_regexes": [
+    "1995|紅蓮|红莲|デスゴジ|バーニング|burning|desugoji",
+    "1999|2000|千禧|ミレゴジ|ミレニアム|millennium"
+  ],
+  "brands": [
+    {
+      "name": "Marmit",
+      "ja": "マーミット",
+      "en": "Marmit",
+      "regex": "marmit|マーミット"
+    },
+    {
+      "name": "M1号",
+      "ja": "M1号",
+      "en": "M1go",
+      "regex": "(?<![a-z0-9])m1(?:[ -]?go|号|號)?(?![a-z0-9])"
+    },
+    {
+      "name": "山吉屋",
+      "ja": "サルジルシ",
+      "en": "Sarujirushi",
+      "regex": "山吉屋|サルジルシ|sarujirushi"
+    },
+    {
+      "name": "安乐安作",
+      "ja": "安楽安作",
+      "en": "Anraku Ansaku",
+      "regex": "安[楽乐]安作|anraku[ -]?ansaku"
+    },
+    {
+      "name": "TYGTOY",
+      "ja": "TYGTOY",
+      "en": "TYGTOY",
+      "regex": "tyg[ -]?toy"
+    },
+    {
+      "name": "ENKA",
+      "ja": "エンカビニール",
+      "en": "ENKA Vinyl",
+      "regex": "enka|エンカビニール"
+    },
+    {
+      "name": "Momoco Studio",
+      "ja": "MOMOCO",
+      "en": "Momoco",
+      "regex": "(?<![a-z0-9])momoco(?![a-z0-9])|モモコ(?:スタジオ)?|毛毛二",
+      "mandarake_keyword": "momoco"
+    },
+    {
+      "name": "Nicolas Lestang",
+      "ja": "LESTANG NICOLAS",
+      "en": "Nicolas Lestang",
+      "regex": "nicolas[ ._・-]*lestang|lestang[ ._・-]*nicolas|ニコラ(?:ス)?[ ・]*レスタン|レスタン[ ・]*ニコラ(?:ス)?"
+    },
+    {
+      "name": "一番星",
+      "ja": "一番星",
+      "en": "Ichibanboshi",
+      "regex": "一番星|イチバンボシ|いちばんぼし|(?<![a-z0-9])(?:ichiban|1ban)[ ._・-]*boshi(?![a-z0-9])",
+      "indexed_query": "ゴジラ 一番星"
+    },
+    {
+      "name": "Passion Tank",
+      "ja": "Passion Tank",
+      "en": "Passion Tank",
+      "regex": "passion[ ._-]*tank|パッション[ ・-]*タンク",
+      "indexed_query": "ゴジラ Passion Tank"
+    },
+    {
+      "name": "Spiral Toy",
+      "ja": "Spiral Toy",
+      "en": "Spiral Toy",
+      "regex": "spiral[ ._-]*toys?|スパイラルトイ",
+      "indexed_query": "ゴジラ Spiral Toy"
+    },
+    {
+      "name": "Tofu",
+      "ja": "TOFU",
+      "en": "Tofu",
+      "regex": "(?<![a-z0-9])to[ -]?fu(?:[ ._-]*(?:monster|studio|toys?))?(?![a-z0-9])|とうふ(?:モンスター)?|トーフ",
+      "indexed_query": "ゴジラ TOFU"
+    },
+    {
+      "name": "肩胛头",
+      "ja": "KATA",
+      "en": "KATA Studio",
+      "regex": "肩胛[头頭]|(?<![a-z0-9])kata(?:[ ._-]*studio)?(?![a-z0-9])|(?<![a-z0-9])kks[ -]?00[1-5](?![a-z0-9])",
+      "indexed_query": "哥吉拉 肩胛頭 KATA"
+    }
+  ],
+  "extra_queries": [
+    "哥斯拉 sofubi 山吉屋",
+    "哥斯拉 sofubi M1号",
+    "哥斯拉 sofubi marmit"
+  ],
+  "web_search": {
+    "enabled": true,
+    "marketplace_priority": true,
+    "shopping_only": true
+  },
+  "sources": [
+    {
+      "name": "Toku Toy Town",
+      "enabled": true,
+      "kind": "catalog",
+      "pages": [
+        "https://www.tokutoytown.com/marmit",
+        "https://www.tokutoytown.com/sofubi"
+      ]
+    },
+    {
+      "name": "Monster Patrol Toys",
+      "enabled": true,
+      "kind": "catalog",
+      "shopify_fallback": true,
+      "pages": [
+        "https://monsterpatroltoys.com/search?q=Godzilla+Marmit&type=product",
+        "https://monsterpatroltoys.com/search?q=Godzilla+M1&type=product",
+        "https://monsterpatroltoys.com/search?q=Godzilla+Sarujirushi&type=product"
+      ]
+    },
+    {
+      "name": "Sunflower Jshop",
+      "enabled": true,
+      "kind": "catalog",
+      "shopify_fallback": true,
+      "pages": [
+        "https://sunflower-jshop.com/search?type=product&q=Godzilla"
+      ]
+    },
+    {
+      "name": "ROBOTROBOT (needs deployment-side verification)",
+      "enabled": false,
+      "kind": "catalog",
+      "pages": [
+        "https://shop.robotrobot.com/collections/all/kaiju"
+      ]
+    },
+    {
+      "name": "Clawmark Toys (needs template verification)",
+      "enabled": false,
+      "kind": "catalog",
+      "pages": [
+        "https://clawmarktoys.com/shop/"
+      ]
+    }
+  ],
+  "native_search": {
+    "enabled": true,
+    "mandarake_watch": []
+  },
+  "image_enrichment": {
+    "enabled": true
+  },
+  "xianyu_api": {
+    "enabled": true,
+    "keyword": "Marmit 哥斯拉"
+  },
+  "ebay_api": {
+    "enabled": true,
+    "marketplace": "EBAY_US",
+    "results_per_page": 200,
+    "watch_urls": []
+  },
+  "removed_brand_regex": "丸三|マルサン|(?<![a-z0-9])marusan(?![a-z0-9])"
+}
