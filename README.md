@@ -106,3 +106,7 @@ python -m unittest discover
 `config.json` in this repository is an example for regression checks, **not**
 the owner's private watch list or runtime configuration. Do not add runtime
 reports, databases, private preferences, `.env`, credentials or recipients.
+
+### eBay 限流恢复
+
+官方详情在传输层重试后仍遇到临时 429 时，按 Retry-After（缺失时等待60秒）恢复当前请求一次，随后继续完整队列，不截断件数。恢复仍失败则保留未核验候选，禁止用历史在售补齐。只读查询官方 Developer Analytics，报告仅保留资源名、调用次数、剩余额度和重置时间；诊断失败不等于额度耗尽。仅明确对应方法剩余为0时标记额度耗尽，不修改套餐或凭证。多轮全量搜索会累计消耗服务商调用额度，不能把429统一归因于密钥错误。一次恢复不能保证外部来源恢复；以新轮保存报告的实际核验覆盖为准。

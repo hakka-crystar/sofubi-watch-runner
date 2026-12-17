@@ -11,6 +11,7 @@ import time
 import urllib.parse as up
 from product_images import merge_images
 from upstream import UpstreamError, failure_metadata, failure_hint
+from ebay_limits import recover_request
 
 BASE = 'https://api.ebay.com/buy/browse/v1/'
 QUERIES = ['Godzilla Marmit', 'Godzilla M1', 'Godzilla Sarujirushi',
@@ -106,6 +107,9 @@ def collect_ebay(client, config, previous=()):
     state.update(detail_failures=0, unavailable_products=0, detail_errors={},
                  excluded_by_relevance=0)
 
+    def detail_api(url, headers):
+        return recover_request(client, url, headers, state, time.sleep)
+
     def detail_error(data):
         errors = data.get('errors', [])
         if errors:
@@ -149,7 +153,7 @@ def collect_ebay(client, config, previous=()):
             state['watched_items'].append(result)
             state['detail_attempts'] += 1
             try:
-                data = client.api(BASE+'item/get_item_by_legacy_id?'+up.urlencode({'legacy_item_id':item_id}),headers)
+                data = detail_api(BASE+'item/get_item_by_legacy_id?'+up.urlencode({'legacy_item_id':item_id}),headers)
                 detail_error(data)
                 item = parse_item(data, detail=True)
                 if not item:
@@ -254,13 +258,13 @@ def collect_ebay(client, config, previous=()):
             try:
                 if summary:
                     rest_id = summary['itemId']
-                    data = client.api(BASE+'item/'+up.quote(rest_id,safe='')+'?fieldgroups=COMPACT',headers)
+                    data = detail_api(BASE+'item/'+up.quote(rest_id,safe='')+'?fieldgroups=COMPACT',headers)
                     detail_error(data)
                     if data.get('itemId') != rest_id:
                         raise DetailResponseError('identity_mismatch')
                     data = {**summary, **data, 'estimatedAvailabilities':data.get('estimatedAvailabilities')}
                 else:
-                    data = client.api(BASE+'item/get_item_by_legacy_id?'+up.urlencode({'legacy_item_id':item_id}),headers)
+                    data = detail_api(BASE+'item/get_item_by_legacy_id?'+up.urlencode({'legacy_item_id':item_id}),headers)
                 detail_error(data)
                 item = parse_item(data, detail=True)
                 if not item:
@@ -297,7 +301,7 @@ def collect_ebay(client, config, previous=()):
         state['error_type']=code
         state['failure']=failure_metadata(exc)
         notes.append('eBay：'+failure_hint(exc))
-        notes.append('eBay 官方接口未完成（'+code+'）；请检查生产密钥、接口权限或额度。保留已有结果。')
+        notes.append('eBay 官方接口未完成（'+code+'）；未核验商品保留在历史候选中，不作为本轮在售发布。')
     # Retain every historical candidate without silently falling back to denied HTML.
     for url,row in old.items():
         if url not in found and row.get('title') and row.get('stock') != 'out_of_stock':
